@@ -1,0 +1,5 @@
+{
+  "name": "MathAnimator Studio",
+  "description": "A 3B1B-style educational video generator that converts text to Python-based Manim animations.",
+  "requestFramePermissions": []
+}
