@@ -7,7 +7,7 @@ import { readTopic } from '../engine/library.ts';
 import { SAMPLE } from '../engine/sample.ts';
 import type { Ctx } from '../engine/sets.ts';
 import { readingTime, sceneAt, sceneLength } from '../engine/time.ts';
-import { SETS, W, type Actor, type Film, type Role, type Scene, type SetKind } from '../engine/types.ts';
+import { ROLES, SETS, W, type Actor, type Film, type Scene, type SetKind } from '../engine/types.ts';
 import { useCanvas } from '../hooks/useCanvas.ts';
 import { useFeel } from '../hooks/useFeel.tsx';
 import { readerOf, type Reader, type Voice } from '../engine/voices.ts';
@@ -190,6 +190,31 @@ function Recast({ film, now, onRead, onClose }: { film: Film; now: Voice; onRead
   );
 }
 
+/** What the film has cost so far. Pressed, it says who spent it. */
+function Spent({ spend }: { spend: Film['spend'] }) {
+  const { still } = useFeel(), el = useRef<HTMLDivElement>(null), [open, setOpen] = useState(false);
+  const rows = ROLES.filter((r) => (spend[r] ?? 0) > 0), total = rows.reduce((n, r) => n + spend[r]!, 0);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => { if (!el.current?.contains(e.target as Node)) setOpen(false); }, keys = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    window.addEventListener('pointerdown', away); window.addEventListener('keydown', keys);
+    return () => { window.removeEventListener('pointerdown', away); window.removeEventListener('keydown', keys); };
+  }, [open]);
+  if (!rows.length) return null;
+  return (
+    <div className="spent" ref={el}>
+      <Press aria-expanded={open} aria-controls="spent-by" aria-label={`${money(total)} spent so far. Who spent it?`} onClick={() => setOpen(!open)}>{money(total)}<span className="by"> so far</span></Press>
+      <AnimatePresence>
+        {open && (
+          <motion.dl id="spent-by" className="spent-by" initial={still ? false : { opacity: 0, y: -10, rotate: 1.5 }} animate={{ opacity: 1, y: 0, rotate: 0 }} exit={{ opacity: 0, transition: { duration: 0.12 } }}>
+            {rows.map((r) => <div key={r}><dt><i style={{ background: `var(--${CREW[r].tint})` }} />{CREW[r].name}</dt><dd>{money(spend[r]!)}</dd></div>)}
+          </motion.dl>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
 /* ---------- the page ---------- */
 
 export function Studio({ id, tell, ask, wear, refresh }: Shared & { id: string }) {
@@ -227,7 +252,7 @@ export function Studio({ id, tell, ask, wear, refresh }: Shared & { id: string }
   if (!film) return <div className="studio"><header className="bar"><Ghost w={220} h={26} /></header><div className="desk"><Ghost h="auto" r={20} style={{ aspectRatio: '16 / 9' }} /><div className="side">{[0, 1, 2, 3].map((i) => <Ghost key={i} h={i ? 44 : 30} w={i ? '100%' : '60%'} order={i} />)}</div></div></div>;
 
   const index = Math.min(player.spot.scene, Math.max(0, film.scenes.length - 1)), scene = film.scenes[index] as Scene | undefined;
-  const working = film.stage === 'working', busy = working || jobs.length > 0, spent = Object.values(film.spend).reduce((a, b) => a + b, 0);
+  const working = film.stage === 'working', busy = working || jobs.length > 0;
   const named = scene && words ? mentioned(film, scene, words) : null, playable = film.scenes.some((s) => s.actors.length);
   const crewOn = busy || wrapping, big = crewOn && (house === 'big' || (house === 'auto' && (working || wrapping)));
   const sorted = order ? order.map((o) => film.scenes.find((s) => s.id === o)).filter((s): s is Scene => !!s) : film.scenes;
@@ -276,10 +301,10 @@ export function Studio({ id, tell, ask, wear, refresh }: Shared & { id: string }
       <header className="bar">
         <a className="press press-bare" href="#/" aria-label="Back to the front"><Icon name="back" /></a>
         <h1>{film.title}</h1>
-        {spent > 0 && <span className="spent" title={Object.entries(film.spend).map(([r, v]) => `${CREW[r as Role].name}: ${money(v)}`).join('\n')}>{money(spent)} so far</span>}
+        <Spent spend={film.spend} />
         {voiced && <Press disabled={busy} onClick={() => { player.pause(); setCasting(true); }}><span className="by">Read by </span>{readerOf(voice)?.name ?? voice.voice}</Press>}
         {silent && <Press onClick={() => void poke('narrate')}>Read it aloud</Press>}
-        <Press tone="loud" disabled={!playable || working} onClick={() => { player.pause(); setExporting(true); }}><Icon name="save" /> Save film</Press>
+        <Press tone="loud" disabled={!playable || working} aria-label="Save film" onClick={() => { player.pause(); setExporting(true); }}><Icon name="save" /><span className="by">Save film</span></Press>
       </header>
 
       <AnimatePresence>

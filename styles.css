@@ -192,7 +192,12 @@ select option, select optgroup { background: var(--night); color: var(--paper); 
 .studio { min-height: 100svh; display: flex; flex-direction: column; gap: 14px; padding: 14px clamp(12px, 2vw, 28px) 18px; max-width: 1760px; margin: auto; }
 .bar { display: flex; align-items: center; gap: 14px; min-height: 48px; }
 .bar h1 { font-size: clamp(20px, 2vw, 29px); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; }
-.spent { font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.spent { position: relative; flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.spent-by { position: absolute; top: calc(100% + 8px); right: 0; z-index: 30; margin: 0; min-width: 230px; display: grid; gap: 7px; padding: 13px 16px; background: var(--night); border: 2px solid var(--edge); border-bottom-width: 5px; border-radius: 15px; font-size: 15px; }
+.spent-by div { display: flex; align-items: center; justify-content: space-between; gap: 22px; }
+.spent-by dt { display: flex; align-items: center; gap: 9px; font: 600 15px var(--show); }
+.spent-by dt i { width: 11px; height: 11px; border-radius: 50%; }
+.spent-by dd { margin: 0; }
 .trouble { display: flex; align-items: center; justify-content: space-between; gap: 18px; background: var(--hot); color: var(--ink); border-radius: 16px; overflow: hidden; }
 .trouble p { padding: 13px 0 13px 18px; font-weight: 600; }
 .trouble .press { margin: 9px 11px 9px 0; flex: none; }
@@ -300,7 +305,11 @@ select option, select optgroup { background: var(--night); color: var(--paper); 
   .order p { font-size: 17px; }
   .order { row-gap: 26px; }
   .clapper { margin-left: auto; }
-  .bar .spent, .bar .by { display: none; }
+  .bar .by { display: none; }
+  .bar { gap: 8px; position: relative; }
+  .bar > .press, .spent .press { padding-inline: .7em; }
+  .spent { position: static; }
+  .spent-by { left: 0; right: 0; }
   .slip:not([data-on='true']) b, .slip em, .shop-views, .shop-peek { display: none; }
   .slips { right: 10px; }
   .bar .press { white-space: nowrap; }

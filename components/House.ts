@@ -21,7 +21,7 @@ const RW = 1000, RH = 550, GY = 500, TAU = Math.PI * 2;
 const aim = (s: Spot) => (s === 'house' ? { x: 1600, y: 900, z: 0.5 } : { x: AT[s][0] + RW / 2, y: AT[s][1] + RH / 2, z: 1.6 });
 
 type Station = { on: number; energy: number; phase: number; wait: boolean; n: number };
-type Fx = { kind: 'scrap' | 'plus' | 'coin' | 'page'; x: number; y: number; vx: number; vy: number; born: number; life: number; tint: string; spin: number; text?: string; to?: [number, number] };
+type Fx = { kind: 'scrap' | 'plus' | 'page'; x: number; y: number; vx: number; vy: number; born: number; life: number; tint: string; spin: number; to?: [number, number] };
 type Card = { text: string; born: number };
 
 export type Shop = {
@@ -32,7 +32,7 @@ export type Shop = {
   wrap: string[]; shown: number; debt: number; cards: (Card | null)[]; cardN: number;
   props: Map<string, { status: string; at: number; board: number }>; boards: (string | null)[];
   scenes: Map<string, { stage: string; at: number; bay: number }>; bays: (string | null)[]; open: number[];
-  read: [number, number]; owed: Partial<Record<Role, number>>; paid: Partial<Record<Role, number>>;
+  read: [number, number];
   fx: Fx[]; thumbs: Map<string, HTMLCanvasElement>; budget: number;
   cam: { x: number; y: number; z: number; vx: number; vy: number; vz: number };
   focus: Spot; focusAt: number; last: Room; cut: Room | null; cutUntil: number; flyUntil: number; wrapAt: number | null;
@@ -45,7 +45,7 @@ export function openShop(): Shop {
     t: 0, film: null, jobs: [], still: false, st, pal: PALETTES.picturebook, from: PALETTES.picturebook, dyeAt: -9,
     tails: new Map(), raw: {}, wrap: [], shown: 0, debt: 0, cards: [null, null, null, null, null, null], cardN: 0,
     props: new Map(), boards: [null, null, null], scenes: new Map(), bays: [null, null, null], open: [0, 0, 0],
-    read: [0, 0], owed: {}, paid: {}, fx: [], thumbs: new Map(), budget: 1,
+    read: [0, 0], fx: [], thumbs: new Map(), budget: 1,
     cam: { ...aim('house'), vx: 0, vy: 0, vz: 0 }, focus: 'house', focusAt: 0, last: 'desk', cut: null, cutUntil: 0, flyUntil: 0, wrapAt: null,
   };
 }
@@ -59,12 +59,9 @@ function fresh(was: string, now: string): string {
 }
 /** Agents write in JSON. On paper it should read as words. */
 export const plain = (s: string) => s.replace(/\\n/g, ' ').replace(/\\"/g, '\u2019').replace(/https?:\S+/g, '').replace(/"\s*:\s*"?/g, ': ').replace(/"\s*,\s*"/g, '. ').replace(/[{}[\]"\\`#*_<>|]/g, ' ').replace(/\s+/g, ' ').trimStart();
-const cents = (usd: number) => (usd < 0.01 ? 'under 1\u00a2' : usd < 1 ? `${Math.round(usd * 100)}\u00a2` : `$${usd.toFixed(2)}`);
 const ACTIVE = ['animating', 'reviewing', 'revising'];
 const BOARD = (b: number): [number, number] => [130 + b * 300, 372];
 const BAY = (b: number) => 200 + b * 310;
-/** Where each of the crew stands, for whatever rises from them. */
-const STAND: Record<Role, [number, number]> = { researcher: [730, 250], writer: [540, 250], director: [668, 250], illustrator: [500, 300], animator: [120, 290], critic: [900, 290], narrator: [250, 240], editor: [560, 250] };
 const CELL = (i: number, n: number): [number, number, number, number] => { const cw = Math.min(128, (640 - 8 * (n - 1)) / n), ch = (cw * 9) / 16; return [364 - (n * cw + (n - 1) * 8) / 2 + i * (cw + 8), 70 - ch / 2, cw, ch]; };
 const HOOK = (i: number, n: number): [number, number, number, number] => { const rows = n > 5 ? 2 : 1, cols = Math.ceil(n / rows) || 1, cw = 900 / cols, ch = 206 / rows; return [50 + cw * ((i % cols) + 0.5), 46 + ch * (Math.floor(i / cols) + 0.5), cw, ch]; };
 const world = (room: Room, x: number, y: number): [number, number] => [AT[room][0] + x, AT[room][1] + y];
@@ -165,11 +162,6 @@ export function feed(s: Shop, film: Film, jobs: Job[], wrap: boolean, still: boo
   const said = film.scenes.flatMap((x) => x.beats).filter((b) => b.say), count = /(\d+) of (\d+) lines/.exec(jobs.find((j) => j.role === 'narrator')?.tail ?? '');
   s.read = count ? [Number(count[1]), Number(count[2])] : [said.filter((b) => b.audio).length, said.length];
 
-  for (const r of ROLES) {
-    const now = film.spend[r] ?? 0, was = s.paid[r];
-    if (was !== undefined && now > was + 1e-9 && !quiet) s.owed[r] = (s.owed[r] ?? 0) + now - was;
-    s.paid[r] = now;
-  }
   s.film = film; s.jobs = jobs;
 }
 
@@ -199,12 +191,6 @@ export function step(s: Shop, dt: number, o: { pin: Spot | null; small: boolean;
     st.on = still ? goal : st.on + (goal - st.on) * (1 - Math.exp(-dt * 6));
     st.energy *= Math.exp(-dt * 1.6);
     if (st.n && !st.wait) st.phase += dt * (0.5 + st.energy);
-    const owed = s.owed[r];
-    // Small change is saved up: a coin shows once it comes to a cent, or when that agent is done.
-    if (owed && (owed >= 0.01 || !st.n) && !still && !s.fx.some((f) => f.kind === 'coin' && f.tint === r && t - f.born < 1.4)) {
-      const [x, y] = world(ROOM_OF[r], ...STAND[r]);
-      s.fx.push({ kind: 'coin', x, y, vx: 0, vy: -70, born: t, life: 1.9, tint: r, spin: 0, text: cents(owed) }); delete s.owed[r];
-    }
   }
   const total = s.wrap.reduce((n, l) => n + l.length + 1, 0);
   s.shown = still ? total : Math.min(total, s.shown + dt * Math.max(16, (total - s.shown) * 2.5));
@@ -672,11 +658,6 @@ export function drawShop(g: Ctx, s: Shop, w: number, h: number) {
       const e = glide(u), x = lerp(f.x, f.to[0], e), y = lerp(f.y, f.to[1], e) - Math.sin(e * Math.PI) * (160 + Math.abs(f.to[0] - f.x) * 0.16);
       g.translate(x, y); g.rotate(f.spin * (1 - e) + Math.sin(age * 9) * 0.2); g.scale(1 + Math.sin(e * Math.PI) * 0.9, 1 + Math.sin(e * Math.PI) * 0.9);
       box(g, -30, -38, 60, 76, paint(pal, f.tint), 5); if (f.tint === 'paper') for (let n = 0; n < 4; n++) box(g, -20, -24 + n * 13, n === 3 ? 22 : 40, 5, paint(pal, 'haze-1'), 2);
-    } else if (f.kind === 'coin') {
-      g.translate(f.x, f.y); g.globalAlpha *= clamp(age / 0.15) * clamp((1 - u) / 0.3);
-      const pop = 0.8 * spring(age, 220, 12); g.scale(pop, pop);
-      g.font = `800 44px ${FONT}`; const tw = g.measureText(f.text ?? '').width;
-      box(g, -tw / 2 - 52, -34, tw + 78, 68, pal.ink, 34); rig(g, pal, 'coin', -tw / 2 - 20, 0, 50); words(g, f.text ?? '', 16, 2, 44, pal.paper, 'center', 800);
     } else if (f.kind === 'plus') {
       g.translate(f.x, f.y); const p = Math.sin(clamp(u) * Math.PI); g.scale(p, p); g.rotate(u * 1.4);
       box(g, -16, -4, 32, 8, paint(pal, f.tint), 4); box(g, -4, -16, 8, 32, paint(pal, f.tint), 4);
