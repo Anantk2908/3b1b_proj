@@ -1,23 +1,16 @@
-import path from 'path';
-import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
+import { defineConfig, type Plugin } from 'vite';
+import { api } from './server/api.ts';
 
-export default defineConfig(({ mode }) => {
-    const env = loadEnv(mode, '.', '');
-    return {
-      server: {
-        port: 3000,
-        host: '0.0.0.0',
-      },
-      plugins: [react()],
-      define: {
-        'process.env.API_KEY': JSON.stringify(env.GEMINI_API_KEY),
-        'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY)
-      },
-      resolve: {
-        alias: {
-          '@': path.resolve(__dirname, '.'),
-        }
-      }
-    };
+/** The API lives inside the dev server, so there is one command and one port. */
+const studio = (): Plugin => ({
+  name: 'studio-api',
+  configureServer(server) { server.middlewares.use('/api', (req, res) => void api(req, res)); },
+});
+
+export default defineConfig({
+  plugins: [react(), studio()],
+  // Localhost only. Anyone who can reach this server can spend your OpenRouter credit.
+  server: { port: 3000, host: 'localhost', watch: { ignored: ['**/data/**'] } },
+  build: { target: 'es2023' },
 });

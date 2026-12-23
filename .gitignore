@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Diorama: films, narration audio and crew settings live here
+data/
+.env
