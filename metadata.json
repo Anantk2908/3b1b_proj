@@ -1,5 +1,5 @@
 {
-  "name": "MathAnimator Studio",
-  "description": "A 3B1B-style educational video generator that converts text to Python-based Manim animations.",
+  "name": "Diorama",
+  "description": "Type a question and a crew of AI agents turns it into a short, narrated, flat-vector explainer film.",
   "requestFramePermissions": []
 }
